@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import BriefingPanel from "@/components/calls/BriefingPanel";
 import NotesEditor from "@/components/calls/NotesEditor";
 import DebriefPanel from "@/components/calls/DebriefPanel";
+import DeleteCallButton from "@/components/calls/DeleteCallButton";
 import { getCallById } from "@/lib/queries/calls";
 import { CALL_STATUS_LABEL, type CallStatus } from "@/lib/constants/labels";
 import { routes } from "@/lib/constants/routes";
@@ -46,6 +47,14 @@ export default async function CallDetailPage({ params }: { params: Promise<Param
         }
         title={call.clientName ?? "No client"}
         description={`${CALL_STATUS_LABEL[call.status as CallStatus] ?? call.status} · ${whenLabel(call)}`}
+        actions={
+          call.debrief ? null : (
+            <DeleteCallButton
+              callId={call.id}
+              backHref={call.clientId ? routes.client(call.clientId) : routes.calls()}
+            />
+          )
+        }
       />
 
       <BriefingPanel callId={call.id} briefing={call.briefing ?? null} dryRun={call.dryRun ?? null} />

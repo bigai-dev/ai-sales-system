@@ -1,7 +1,8 @@
 "use server";
+import { refreshTag } from "@/lib/cache";
 import { routes } from "@/lib/constants/routes";
 import { and, eq } from "drizzle-orm";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { deals } from "@/db/schema";
 import { parseMoney } from "@/db/lib/money";
@@ -16,15 +17,19 @@ import { getCurrentRepId } from "@/lib/queries/reps";
 // types don't exist at runtime. Importers should pull the type directly from
 // `@/lib/constants/labels`.
 
+const MONEY_HINT = 'Could not read that amount. Type it like "70000" or "RM 70K".';
+
 function revalidateDealRoutes(): void {
   // Tag-based covers cached queries (pipeline board, dashboard KPIs).
   // Path-based covers client-router cache for the routes that read deal
   // data directly (today queue, clients list, pipeline page).
-  revalidateTag("pipeline", "default");
-  revalidateTag("dashboard-kpis", "default");
+  refreshTag("pipeline");
+  refreshTag("dashboard-kpis");
   revalidatePath(routes.deals());
   revalidatePath(routes.today());
-  revalidatePath("/clients", "layout");
+  // Every screen under the dashboard shows deal data somewhere (clients list,
+  // client pages, readiness list) — refresh them all.
+  revalidatePath("/", "layout");
 }
 
 export async function moveDealStage(
@@ -37,6 +42,8 @@ export async function moveDealStage(
   const now = Date.now();
   const patch: Partial<typeof deals.$inferInsert> = {
     stage: toStage,
+    // Keep the "% chance" in step with the stage the deal was dragged to.
+    probability: STAGE[toStage].chance,
     daysInStageStartsAt: now,
     lastActivityAt: now,
   };
@@ -75,6 +82,11 @@ export async function createDeal(input: NewDealInput): Promise<Result<{ id: stri
   if (!input.clientId) return { ok: false, error: "Client is required" };
   const stage = input.stage ?? "S";
   const valueCents = input.valueCents ?? (input.value ? parseMoney(input.value) : 0);
+  // Something was typed but couldn't be read as an amount — say so instead of
+  // quietly saving RM 0.
+  if (input.valueCents === undefined && input.value?.trim() && valueCents <= 0) {
+    return { ok: false, error: MONEY_HINT };
+  }
   const repId = await getCurrentRepId();
   const now = Date.now();
 
@@ -112,9 +124,14 @@ export async function updateDeal(id: string, patch: DealPatch): Promise<Result> 
     set.probability = STAGE[patch.stage].chance;
     set.daysInStageStartsAt = Date.now();
     if (patch.stage === "O") set.closedAt = Date.now();
+    else set.closedAt = null;
   }
   if (patch.valueCents !== undefined) set.valueCents = patch.valueCents;
-  else if (patch.value !== undefined) set.valueCents = parseMoney(patch.value);
+  else if (patch.value !== undefined) {
+    const cents = parseMoney(patch.value);
+    if (patch.value.trim() && cents <= 0) return { ok: false, error: MONEY_HINT };
+    set.valueCents = cents;
+  }
   if (patch.hot !== undefined) set.hot = patch.hot;
   if (patch.insight !== undefined) set.insight = patch.insight;
   if (patch.tags !== undefined) set.tags = patch.tags;

@@ -34,6 +34,8 @@ export default async function PlaybookPage({
   }
 
   const hiddenCount = all.filter((p) => p.hidden).length;
+  // "All" always shows the full total, even while a topic is selected.
+  const allCount = all.filter((p) => (showHidden ? true : !p.hidden)).length;
 
   return (
     <div className="space-y-6">
@@ -55,7 +57,7 @@ export default async function PlaybookPage({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <FilterChip href={routes.playbook()} active={!topicFilter} label="All" count={filtered.length} />
+        <FilterChip href={routes.playbook()} active={!topicFilter} label="All" count={allCount} />
         {TOPICS.map((b) => (
           <FilterChip
             key={b}

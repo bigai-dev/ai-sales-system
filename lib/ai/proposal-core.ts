@@ -1,9 +1,11 @@
+import { businessDate } from "@/lib/format/time";
+import { refreshTag } from "@/lib/cache";
 import { ERR } from "@/lib/constants/copy";
 import { KnownError } from "./errors";
 import { routes } from "@/lib/constants/routes";
 import { generateText, Output, NoObjectGeneratedError } from "ai";
 import { desc, eq } from "drizzle-orm";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { chat } from "./deepseek";
 import { scrubObject } from "./scrub";
 import { deriveClientStage, stageForPrompt } from "@/lib/constants/labels";
@@ -162,7 +164,7 @@ async function loadContext(clientId: string) {
           venueRationale: priorProposal.output.logistics.venueRationale,
         }
       : null,
-    today: new Date().toISOString().slice(0, 10),
+    today: businessDate(),
   });
 
   return { auditId: audit.id, clientName: client.name, prompt };
@@ -253,9 +255,9 @@ export async function generateProposalCore(
   };
   const markdown = buildProposalMarkdown(doc);
 
-  revalidateTag("proposals", "default");
-  revalidateTag("pipeline", "default");
-  revalidateTag("dashboard-kpis", "default");
+  refreshTag("proposals");
+  refreshTag("pipeline");
+  refreshTag("dashboard-kpis");
   revalidatePath(`/clients/${clientId}`);
   revalidatePath(routes.today());
 

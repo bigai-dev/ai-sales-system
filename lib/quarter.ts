@@ -5,32 +5,39 @@ export function parseRange(v: string | string[] | undefined): Range {
   return s === "week" || s === "month" ? s : "quarter";
 }
 
+// Week / month / quarter boundaries are worked out on the Malaysia calendar
+// (UTC+8), so a deal won at 7am on the 1st counts in the new month.
+const KL_OFFSET_MS = 8 * 60 * 60 * 1000;
+
 export function rangeStartMs(range: Range, d = new Date()): number {
-  const y = d.getUTCFullYear();
-  const m = d.getUTCMonth();
-  const day = d.getUTCDate();
+  const kl = new Date(d.getTime() + KL_OFFSET_MS); // read with getUTC* = Malaysia wall clock
+  const y = kl.getUTCFullYear();
+  const m = kl.getUTCMonth();
+  const day = kl.getUTCDate();
   switch (range) {
     case "week": {
       // ISO week: Monday as first day
-      const dow = d.getUTCDay();
+      const dow = kl.getUTCDay();
       const monday = day - ((dow + 6) % 7);
-      return Date.UTC(y, m, monday);
+      return Date.UTC(y, m, monday) - KL_OFFSET_MS;
     }
     case "month":
-      return Date.UTC(y, m, 1);
+      return Date.UTC(y, m, 1) - KL_OFFSET_MS;
     case "quarter":
-      return Date.UTC(y, Math.floor(m / 3) * 3, 1);
+      return Date.UTC(y, Math.floor(m / 3) * 3, 1) - KL_OFFSET_MS;
   }
 }
 
 export function rangeLabel(range: Range, d = new Date()): string {
+  const tz = { timeZone: "Asia/Kuala_Lumpur" } as const;
+  const kl = new Date(d.getTime() + KL_OFFSET_MS);
   switch (range) {
     case "week":
-      return `week of ${d.toLocaleDateString("en-MY", { month: "short", day: "numeric" })}`;
+      return `week of ${d.toLocaleDateString("en-MY", { month: "short", day: "numeric", ...tz })}`;
     case "month":
-      return d.toLocaleDateString("en-MY", { month: "long", year: "numeric" });
+      return d.toLocaleDateString("en-MY", { month: "long", year: "numeric", ...tz });
     case "quarter":
-      return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`;
+      return `Q${Math.floor(kl.getUTCMonth() / 3) + 1} ${kl.getUTCFullYear()}`;
   }
 }
 

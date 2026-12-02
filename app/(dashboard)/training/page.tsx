@@ -13,6 +13,10 @@ import { ButtonLink, PageHeader, Panel, SectionLabel } from "@/components/ui";
 
 export const metadata = { title: PAGE.training.title };
 
+// Always build this page fresh: it shows live, time-sensitive data, and a
+// pre-built copy went stale between saves.
+export const dynamic = "force-dynamic";
+
 export default async function TrainingPage() {
   const [metrics, streak, pinned] = await Promise.all([
     getTrainingMetrics(),

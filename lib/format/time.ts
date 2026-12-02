@@ -1,5 +1,28 @@
 export const DAY_MS = 86_400_000;
 
+// The business runs on Malaysia time (UTC+8, no daylight saving).
+export const BUSINESS_TZ = "Asia/Kuala_Lumpur";
+const BUSINESS_OFFSET = "+08:00";
+
+/**
+ * Turn the value of a date/time picker ("2026-12-03T09:00" or "2026-12-03")
+ * into a timestamp, reading it as Malaysia time no matter what clock the
+ * server runs on. Returns NaN when the text isn't a date.
+ */
+export function parseLocalDateTime(value: string): number {
+  const v = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T00:00:00${BUSINESS_OFFSET}`).getTime();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(v)) {
+    return new Date(`${v.length === 16 ? v + ":00" : v}${BUSINESS_OFFSET}`).getTime();
+  }
+  return new Date(v).getTime();
+}
+
+/** "2026-12-03" for a moment in time, as the calendar reads in Malaysia. */
+export function businessDate(ms: number = Date.now()): string {
+  return new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /**
  * Compact relative time. Always reads naturally regardless of magnitude.
  * "just now" → "5m ago" → "3h ago" → "2d ago" → "3w ago" → "5mo ago" → "Mar 2, 2026".

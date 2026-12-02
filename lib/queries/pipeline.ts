@@ -44,6 +44,7 @@ export const getPipelineBoard = unstable_cache(
         contact: client.contactName,
         role: client.contactRole ?? "—",
         value: formatMoney(deal.valueCents),
+        valueCents: deal.valueCents,
         daysInStage: daysSince(deal.daysInStageStartsAt),
         lastActivity: deal.lastActivity ?? "—",
         insight: deal.insight ?? "",

@@ -1,8 +1,8 @@
 "use server";
+import { refreshTag } from "@/lib/cache";
 import { friendlyError } from "./errors";
 import { generateText, Output } from "ai";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
-import { revalidateTag } from "next/cache";
 import { createId } from "@paralleldrive/cuid2";
 import { reasoner } from "./deepseek";
 import { scrubObject } from "./scrub";
@@ -120,9 +120,9 @@ export async function gradeRecentClosingCalls(limit = 20): Promise<{
     );
   }
 
-  revalidateTag("dashboard-kpis", "default");
-  revalidateTag("coaching-panel", "default");
-  revalidateTag("training-trends", "default");
+  refreshTag("dashboard-kpis");
+  refreshTag("coaching-panel");
+  refreshTag("training-trends");
 
   return { ok: true, data: { graded: callsWithTurns.length } };
 }

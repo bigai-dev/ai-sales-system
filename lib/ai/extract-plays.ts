@@ -1,7 +1,8 @@
 "use server";
 
-import { eq } from "drizzle-orm";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { refreshTag } from "@/lib/cache";
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { drillBestResponses, plays } from "@/db/schema";
 import type { CallBriefing } from "@/lib/schemas/call-briefing";
@@ -171,8 +172,21 @@ export async function extractPlays(input: ExtractInput): Promise<number> {
   }
   const final = Array.from(byBucketSource.values());
 
+  // Reviewing the same call again must not pile up duplicate cards: clear this
+  // call's earlier plays first, but keep anything the user pinned or hid.
+  await db
+    .delete(plays)
+    .where(and(eq(plays.callId, callId), eq(plays.pinned, false), eq(plays.hidden, false)));
+  const kept = await db
+    .select({ bucket: plays.bucket, scenario: plays.scenario })
+    .from(plays)
+    .where(eq(plays.callId, callId));
+  const keptKeys = new Set(kept.map((k) => `${k.bucket}:${k.scenario.slice(0, 60)}`));
+  const fresh = final.filter((f) => !keptKeys.has(`${f.bucket}:${f.scenario.slice(0, 60)}`));
+  if (fresh.length === 0) return 0;
+
   await db.insert(plays).values(
-    final.map((f) => ({
+    fresh.map((f) => ({
       callId,
       bucket: f.bucket,
       scenario: f.scenario,
@@ -182,9 +196,9 @@ export async function extractPlays(input: ExtractInput): Promise<number> {
     })),
   );
 
-  revalidateTag("plays", "default");
+  refreshTag("plays");
   revalidatePath("/training/playbook");
-  revalidateTag("training-trends", "default");
+  refreshTag("training-trends");
   // Briefing reads back unused for now, but suppress the lint about it.
   void briefing;
 

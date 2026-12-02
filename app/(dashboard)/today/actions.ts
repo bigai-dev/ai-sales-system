@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { taskDismissals, scratchNotes } from "@/db/schema";
 
-import { DAY_MS } from "@/lib/format/time";
+import { DAY_MS, parseLocalDateTime } from "@/lib/format/time";
 
 const SNOOZE_PRESETS: Record<string, number> = {
   "4h": 4 * 60 * 60 * 1000,
@@ -32,7 +32,8 @@ export async function captureScratch(formData: FormData) {
   const body = String(formData.get("body") ?? "").trim();
   if (!body) return;
   const dueAtStr = String(formData.get("dueAt") ?? "").trim();
-  const dueAt = dueAtStr ? new Date(dueAtStr).getTime() : null;
+  const parsedDue = dueAtStr ? parseLocalDateTime(dueAtStr) : NaN;
+  const dueAt = Number.isFinite(parsedDue) ? parsedDue : null;
   await db.insert(scratchNotes).values({
     body,
     dueAt: dueAt ?? null,

@@ -30,6 +30,10 @@ function timeAgo(ms: number): string {
   return `${Math.floor(d / 30)}mo ago`;
 }
 
+// Always build this page fresh: it shows live, time-sensitive data, and a
+// pre-built copy went stale between saves.
+export const dynamic = "force-dynamic";
+
 export default async function ReadinessIndexPage() {
   const [clientRows, allChecks, stageMap] = await Promise.all([
     db.select().from(clients).orderBy(desc(clients.lastActivityAt)),

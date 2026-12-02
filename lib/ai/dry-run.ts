@@ -87,7 +87,7 @@ export async function gradeDryRun(args: {
 
   const draft = call.dryRun;
   const responseByMoment = new Map(
-    responses.map((r) => [r.momentId, r.repResponse.trim().slice(0, 2000)]),
+    responses.map((r) => [r.momentId, r.repResponse.trim().slice(0, 800)]),
   );
 
   // Grade all 3 in parallel.
@@ -109,13 +109,13 @@ export async function gradeDryRun(args: {
         repResponse: rep,
       });
       if (!result.ok) {
-        return { ...m, repResponse: rep, grade: 0, feedback: result.error };
+        return { ...m, repResponse: rep, grade: 0, feedback: result.error.slice(0, 420) };
       }
       return {
         ...m,
         repResponse: rep,
         grade: result.data.grade,
-        feedback: result.data.feedback,
+        feedback: result.data.feedback.slice(0, 420),
       };
     }),
   );
@@ -127,7 +127,10 @@ export async function gradeDryRun(args: {
     takeaway,
   };
   // Validate before writing — guards against schema drift.
-  callDryRunSchema.parse(finalPack);
+  const checked = callDryRunSchema.safeParse(finalPack);
+  if (!checked.success) {
+    return { ok: false, error: "Could not score that role play. Please try again." };
+  }
 
   await db.update(calls).set({ dryRun: finalPack }).where(eq(calls.id, callId));
   revalidatePath(`/calls/${callId}`);

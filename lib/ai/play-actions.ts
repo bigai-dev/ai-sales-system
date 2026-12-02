@@ -1,7 +1,8 @@
 "use server";
 
+import { refreshTag } from "@/lib/cache";
 import { eq } from "drizzle-orm";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { plays } from "@/db/schema";
 import type { Result } from "@/lib/types";
@@ -11,7 +12,7 @@ export async function togglePinPlay(playId: string): Promise<Result<{ pinned: bo
   if (!row) return { ok: false, error: "Play not found." };
   const next = !row.pinned;
   await db.update(plays).set({ pinned: next }).where(eq(plays.id, playId));
-  revalidateTag("plays", "default");
+  refreshTag("plays");
   revalidatePath("/training/playbook");
   revalidatePath(`/training/playbook/${playId}`);
   revalidatePath("/training");
@@ -23,7 +24,7 @@ export async function toggleHidePlay(playId: string): Promise<Result<{ hidden: b
   if (!row) return { ok: false, error: "Play not found." };
   const next = !row.hidden;
   await db.update(plays).set({ hidden: next }).where(eq(plays.id, playId));
-  revalidateTag("plays", "default");
+  refreshTag("plays");
   revalidatePath("/training/playbook");
   revalidatePath(`/training/playbook/${playId}`);
   return { ok: true, data: { hidden: next } };

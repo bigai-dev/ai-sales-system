@@ -13,26 +13,27 @@ export const maxDuration = 30;
 
 const PER_PAX_SEN = 350_000; // RM 3,500
 
+/**
+ * How many people the invoice is for. The deal that was won is the source of
+ * truth; a proposal written earlier (possibly for a different headcount) is
+ * only a fallback when the deal itself carries no headcount.
+ */
 async function resolveCohortSize(
-  dealId: string,
   clientId: string,
   dealHeadcount: number | null,
   dealValueCents: number,
 ): Promise<number> {
-  // Prefer the latest proposal's cohort size for this client (most accurate).
+  if (dealHeadcount && dealHeadcount > 0) return dealHeadcount;
+  if (dealValueCents > 0) {
+    return Math.max(1, Math.round(dealValueCents / PER_PAX_SEN));
+  }
   const [latest] = await db
     .select({ cohortSize: proposals.cohortSize })
     .from(proposals)
     .where(eq(proposals.clientId, clientId))
     .orderBy(desc(proposals.generatedAt))
     .limit(1);
-  if (latest?.cohortSize) return latest.cohortSize;
-  if (dealHeadcount && dealHeadcount > 0) return dealHeadcount;
-  // Fall back to dividing the deal value by per-pax price.
-  if (dealValueCents > 0) {
-    return Math.max(1, Math.round(dealValueCents / PER_PAX_SEN));
-  }
-  return 1;
+  return latest?.cohortSize || 1;
 }
 
 export async function GET(req: Request) {
@@ -68,13 +69,12 @@ export async function GET(req: Request) {
     revalidatePath(`/clients/${deal.clientId}`);
   }
 
-  const cohortSize = await resolveCohortSize(
-    deal.id,
-    deal.clientId,
-    deal.headcount,
-    deal.valueCents,
-  );
-  const subtotalCents = cohortSize * PER_PAX_SEN;
+  const cohortSize = await resolveCohortSize(deal.clientId, deal.headcount, deal.valueCents);
+  // Bill the deal's own value, so the invoice always matches the amount shown
+  // on the client page. Only fall back to headcount x list price when the deal
+  // has no value recorded.
+  const subtotalCents = deal.valueCents > 0 ? deal.valueCents : cohortSize * PER_PAX_SEN;
+  const unitPriceCents = Math.round(subtotalCents / cohortSize);
   const sst = sstSen(subtotalCents);
 
   const data: InvoiceData = {
@@ -88,7 +88,7 @@ export async function GET(req: Request) {
     lineItem: {
       description: `2-day vibe-coding workshop · ${cohortSize} pax`,
       quantity: cohortSize,
-      unitPriceCents: PER_PAX_SEN,
+      unitPriceCents,
     },
     subtotalCents,
     sstCents: sst,

@@ -1,5 +1,5 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
-import { formatMoney, formatMoneyExact } from "@/db/lib/money";
+import { formatMoneyExact } from "@/db/lib/money";
 import { VENUE_LABEL } from "@/lib/schemas/proposal";
 import type { ProposalDoc } from "@/lib/exporters/proposal";
 
@@ -178,7 +178,7 @@ export function ProposalPdf({ doc }: { doc: ProposalDoc }) {
           <View style={styles.pricingTable}>
             <View style={styles.pricingRow}>
               <Text style={styles.body}>
-                {pricing.cohortSize} pax × {formatMoney(pricing.perPaxCents)}/pax
+                {pricing.cohortSize} pax × {formatMoneyExact(pricing.perPaxCents)}/pax
               </Text>
               <Text style={styles.body}>{formatMoneyExact(pricing.subtotalCents)}</Text>
             </View>

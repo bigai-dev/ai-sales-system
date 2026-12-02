@@ -50,6 +50,7 @@ export const getClientList = unstable_cache(
         employees: c.employees ?? 0,
         devCount: c.devCount ?? undefined,
         arr: formatMoney(c.arrCents),
+        arrCents: c.arrCents,
         health: c.health,
         products: (c.products as string[] | null) ?? [],
         lastActivity: c.lastActivityAt ? formatRelativeDays(c.lastActivityAt) : "—",

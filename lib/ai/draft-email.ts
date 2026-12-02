@@ -1,4 +1,5 @@
 "use server";
+import { businessDate } from "@/lib/format/time";
 import { KnownError, friendlyError } from "./errors";
 import { generateText, Output } from "ai";
 import { desc, eq } from "drizzle-orm";
@@ -100,7 +101,8 @@ async function loadEmailContext(callId: string) {
     .orderBy(desc(calls.analyzedAt))
     .limit(4);
 
-  const callAt = call.startedAt ?? call.analyzedAt ?? Date.now();
+  // When the call actually happened — not the day it was put in the diary.
+  const callAt = call.endedAt ?? call.scheduledAt ?? call.analyzedAt ?? call.startedAt ?? Date.now();
   const daysSinceCall = Math.floor((Date.now() - callAt) / DAY_MS);
 
   return scrubObject({
@@ -112,7 +114,7 @@ async function loadEmailContext(callId: string) {
     },
     discovery: extractDiscovery(client),
     callTiming: {
-      callDate: new Date(callAt).toISOString().slice(0, 10),
+      callDate: businessDate(callAt),
       daysSinceCall,
     },
     debrief: call.debrief,
@@ -127,7 +129,7 @@ async function loadEmailContext(callId: string) {
       .filter((c) => c.analyzedAt && c.analyzedAt !== call.analyzedAt)
       .slice(0, 3)
       .map((c) => ({ outcome: c.outcome, summary: c.summary })),
-    today: new Date().toISOString().slice(0, 10),
+    today: businessDate(),
   });
 }
 

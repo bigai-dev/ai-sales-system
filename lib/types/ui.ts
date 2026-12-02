@@ -41,6 +41,7 @@ export type Deal = {
   contact: string;
   role: string;
   value: string;
+  valueCents?: number;
   daysInStage: number;
   lastActivity: string;
   insight: string;
@@ -73,6 +74,7 @@ export type Client = {
   employees: number;
   devCount?: number;
   arr: string;
+  arrCents?: number;
   health: number;
   products: string[];
   lastActivity: string;

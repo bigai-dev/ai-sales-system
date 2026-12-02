@@ -6,6 +6,7 @@ import AddClientDialog from "../AddClientDialog";
 import { STAGE, STAGE_CODES, readinessStatusFromScore, READINESS_STATUS_LABEL, READINESS_STATUS_TONE } from "@/lib/constants/labels";
 import { routes } from "@/lib/constants/routes";
 import { PAGE } from "@/lib/constants/copy";
+import { formatMoney } from "@/db/lib/money";
 import { ButtonLink, EmptyState, Field, PageHeader, Select, StatusChip } from "@/components/ui";
 
 const STAGES = ["All", ...STAGE_CODES.map((c) => STAGE[c].label)];
@@ -35,8 +36,9 @@ const SORTS = [
 ] as const;
 type SortKey = (typeof SORTS)[number]["value"];
 
-function moneyNumber(s: string): number {
-  return parseInt(s.replace(/[^0-9]/g, ""), 10) || 0;
+// Real amount in sen. (Reading digits back out of "RM 1.2M" gave wrong totals.)
+function valueOf(c: Client): number {
+  return c.arrCents ?? 0;
 }
 
 export default function ClientsView({ clientList }: { clientList: Client[] }) {
@@ -67,20 +69,20 @@ export default function ClientsView({ clientList }: { clientList: Client[] }) {
           return (b.devCount ?? 0) - (a.devCount ?? 0);
         case "value":
         default:
-          return moneyNumber(b.arr) - moneyNumber(a.arr);
+          return valueOf(b) - valueOf(a);
       }
     });
     return list;
   }, [clientList, stage, industry, size, sort]);
 
-  const totalK = filtered.reduce((s, c) => s + moneyNumber(c.arr), 0);
+  const totalCents = filtered.reduce((s, c) => s + valueOf(c), 0);
   const hasFilters = stage !== "All" || industry !== "All" || size !== "All";
 
   return (
     <section>
       <PageHeader
         title={PAGE.clients.title}
-        description={`${filtered.length} client${filtered.length === 1 ? "" : "s"} · RM ${totalK}K total workshop value`}
+        description={`${filtered.length} client${filtered.length === 1 ? "" : "s"} · ${formatMoney(totalCents)} total workshop value`}
         actions={
           <>
             <ButtonLink href={routes.readinessIndex()} variant="ghost">

@@ -14,14 +14,14 @@ export default function InvoiceButton({
   const [open, setOpen] = useState(false);
   const pdfUrl = `/api/invoice/pdf?dealId=${encodeURIComponent(dealId)}`;
   const downloadName = invoiceNumber ? `${invoiceNumber}.pdf` : "invoice.pdf";
-  const titleSuffix = invoiceNumber ?? "not numbered yet";
+  const titleSuffix = invoiceNumber ?? "new";
 
   return (
     <>
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
         Tax invoice
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Tax invoice · ${titleSuffix}`} size="lg">
+      <Modal open={open} onClose={() => setOpen(false)} title={invoiceNumber ? `Tax invoice · ${invoiceNumber}` : "Tax invoice"} size="lg">
         <div className="space-y-4">
           <iframe
             src={pdfUrl}

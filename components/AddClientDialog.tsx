@@ -14,7 +14,7 @@ export default function AddClientDialog() {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  function onSubmit(formData: FormData) {
+  function onSubmit(formData: FormData, form: HTMLFormElement) {
     setError(null);
     startTransition(async () => {
       const result = await createClient({
@@ -28,6 +28,7 @@ export default function AddClientDialog() {
         arr: String(formData.get("arr") ?? "") || undefined,
       });
       if (result.ok) {
+        form.reset();
         setOpen(false);
         router.refresh();
       } else {
@@ -40,7 +41,15 @@ export default function AddClientDialog() {
     <>
       <Button onClick={() => setOpen(true)}>Add client</Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Add client">
-        <form action={onSubmit} className="space-y-3 text-sm">
+        <form
+          // Not a form "action": those clear every field as soon as they run,
+          // which wiped what was typed whenever an error came back.
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit(new FormData(e.currentTarget), e.currentTarget);
+          }}
+          className="space-y-3 text-sm"
+        >
           <Field label="Company name">
             <Input name="name" required />
           </Field>

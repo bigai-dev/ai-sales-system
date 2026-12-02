@@ -12,6 +12,10 @@ import { PageHeader, Panel, SectionLabel, StatusChip } from "@/components/ui";
 
 export const metadata = { title: PAGE.rolePlay.title };
 
+// Always build this page fresh: it shows live, time-sensitive data, and a
+// pre-built copy went stale between saves.
+export const dynamic = "force-dynamic";
+
 export default async function RolePlayHub() {
   const [summaries, streak, recentDrills] = await Promise.all([
     getBucketSummaries(),

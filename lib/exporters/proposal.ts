@@ -1,4 +1,4 @@
-import { formatMoney, formatMoneyExact } from "@/db/lib/money";
+import { formatMoneyExact } from "@/db/lib/money";
 import {
   VENUE_LABEL,
   type ProposalOutput,
@@ -64,7 +64,7 @@ export function buildProposalMarkdown(doc: ProposalDoc): string {
 
   lines.push(`## Investment`);
   lines.push(
-    `${pricing.cohortSize} pax × ${formatMoney(pricing.perPaxCents)}/pax = **${formatMoneyExact(pricing.subtotalCents)}** (excl. SST)`,
+    `${pricing.cohortSize} pax × ${formatMoneyExact(pricing.perPaxCents)}/pax = **${formatMoneyExact(pricing.subtotalCents)}** (excl. SST)`,
   );
   lines.push(`+ 8% SST: **${formatMoneyExact(pricing.sstCents)}**`);
   lines.push(`**Total incl. 8% SST: ${formatMoneyExact(pricing.totalCents)}**`);

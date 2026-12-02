@@ -20,6 +20,10 @@ function formatWhen(ms: number): string {
   return new Date(ms).toLocaleDateString("en-MY", { year: "numeric", month: "short", day: "numeric" });
 }
 
+// Always build this page fresh: it shows live, time-sensitive data, and a
+// pre-built copy went stale between saves.
+export const dynamic = "force-dynamic";
+
 export default async function CallsPage() {
   const calls = await getRecentCalls(50);
 

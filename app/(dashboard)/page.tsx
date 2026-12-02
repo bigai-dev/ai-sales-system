@@ -31,6 +31,10 @@ const URGENCY: Record<TaskUrgency, { label: string; hint: string }> = {
 
 export const metadata = { title: PAGE.today.title };
 
+// Always build this page fresh: it shows live, time-sensitive data, and a
+// pre-built copy went stale between saves.
+export const dynamic = "force-dynamic";
+
 export default async function TodayPage() {
   const { tasks, calendar } = await getTodayInbox();
 

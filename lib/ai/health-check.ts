@@ -1,9 +1,11 @@
 "use server";
+import { readinessStatusFromScore } from "@/lib/constants/labels";
+import { refreshTag } from "@/lib/cache";
 import { KnownError, friendlyError } from "./errors";
 import { routes } from "@/lib/constants/routes";
 import { generateText, Output } from "ai";
 import { eq } from "drizzle-orm";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { chat } from "./deepseek";
 import { scrubObject } from "./scrub";
 import { deriveClientStage, stageForPrompt } from "@/lib/constants/labels";
@@ -18,7 +20,6 @@ import {
 } from "@/db/schema";
 import {
   DIMENSION_LABELS,
-  STATUS_TO_DB,
   SEVERITY_TO_TAG,
   SEVERITY_TO_TONE,
   healthCheckSchema,
@@ -149,7 +150,7 @@ export async function generateHealthCheck(clientId: string): Promise<{
     .values({
       clientId,
       overallScore: output.overallScore,
-      status: STATUS_TO_DB[output.overallStatus],
+      status: readinessStatusFromScore(output.overallScore),
       peersScore: 70,
       summary: output.executiveSummary,
       callouts: buildCallouts(output),
@@ -176,7 +177,7 @@ export async function generateHealthCheck(clientId: string): Promise<{
     healthCheckId: headerId,
     name: DIMENSION_LABELS[key],
     score: dims[key].score,
-    status: STATUS_TO_DB[dims[key].status],
+    status: readinessStatusFromScore(dims[key].score),
     summary: dims[key].summary,
     metrics: dims[key].metrics.map((m) => ({
       label: m.name,
@@ -214,8 +215,8 @@ export async function generateHealthCheck(clientId: string): Promise<{
 
   // The client's readiness score follows its latest check.
   await db.update(clients).set({ health: output.overallScore, lastActivityAt: Date.now() }).where(eq(clients.id, clientId));
-  revalidateTag("clients", "default");
-  revalidateTag("health-checks", "default");
+  refreshTag("clients");
+  refreshTag("health-checks");
   revalidatePath(routes.readinessIndex());
   revalidatePath(routes.readiness(clientId));
   revalidatePath(`/clients/${clientId}`);

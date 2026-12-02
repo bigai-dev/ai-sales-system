@@ -96,6 +96,9 @@ export async function getDrillStreak(): Promise<{
 
   let current = 0;
   let cursor = new Date(today + "T00:00:00Z").getTime();
+  // Not done yet today? The streak is still alive until the day ends, so count
+  // back from yesterday instead of showing "Day 0" every morning.
+  if (!drilledToday) cursor -= DAY_MS;
   while (drilledDays.has(dayKey(cursor + KL_OFFSET_MS))) {
     current += 1;
     cursor -= DAY_MS;

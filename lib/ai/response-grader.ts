@@ -1,8 +1,9 @@
 "use server";
 
+import { refreshTag } from "@/lib/cache";
 import { generateText, Output } from "ai";
 import { eq } from "drizzle-orm";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { chat } from "./deepseek";
 import { db } from "@/db/client";
 import { drillBestResponses, drills } from "@/db/schema";
@@ -98,7 +99,7 @@ export async function gradeAndSaveDrill(args: {
   revalidatePath("/training");
   revalidatePath("/training/role-play");
   revalidatePath(`/training/role-play/${bucket}`);
-  revalidateTag("training-trends", "default");
+  refreshTag("training-trends");
 
   return {
     ok: true,

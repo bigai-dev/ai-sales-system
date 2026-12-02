@@ -1,4 +1,6 @@
 "use server";
+import { refreshTag } from "@/lib/cache";
+import { parseLocalDateTime } from "@/lib/format/time";
 import { routes } from "@/lib/constants/routes";
 import { eq, desc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -17,7 +19,7 @@ export async function createCallForClient(formData: FormData): Promise<void> {
   // timezone; new Date() parses that as local time. Fall back to now if the
   // field is missing (e.g. an older form / programmatic caller).
   const scheduledAtRaw = String(formData.get("scheduledAt") ?? "").trim();
-  const parsed = scheduledAtRaw ? new Date(scheduledAtRaw).getTime() : NaN;
+  const parsed = scheduledAtRaw ? parseLocalDateTime(scheduledAtRaw) : NaN;
   const scheduledAt = Number.isFinite(parsed) ? parsed : Date.now();
 
   const [client] = await db
@@ -56,16 +58,25 @@ export async function createCallForClient(formData: FormData): Promise<void> {
   redirect(`/calls/${row.id}`);
 }
 
+/**
+ * Delete a call that was planned but never reviewed (it didn't happen, or was
+ * added by mistake). Reviewed calls are kept: they feed the playbook and the
+ * coaching numbers, so removing one would quietly change those.
+ */
 export async function deleteCall(callId: string): Promise<Result> {
   const [row] = await db
-    .select({ clientId: calls.clientId })
+    .select({ clientId: calls.clientId, debrief: calls.debrief })
     .from(calls)
     .where(eq(calls.id, callId));
   if (!row) return { ok: false, error: "Call not found" };
+  if (row.debrief) {
+    return { ok: false, error: "This call has already been reviewed, so it can't be deleted." };
+  }
 
   await db.delete(calls).where(eq(calls.id, callId));
   revalidatePath("/calls");
   if (row.clientId) revalidatePath(`/clients/${row.clientId}`);
   revalidatePath(routes.today());
+  refreshTag("dashboard-kpis");
   return { ok: true };
 }

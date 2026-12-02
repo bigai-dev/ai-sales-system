@@ -1,7 +1,8 @@
 "use server";
+import { refreshTag } from "@/lib/cache";
 import { routes } from "@/lib/constants/routes";
 import { eq } from "drizzle-orm";
-import { revalidateTag, revalidatePath } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { clients } from "@/db/schema";
 import { parseMoney } from "@/db/lib/money";
@@ -41,8 +42,14 @@ export async function createClient(input: NewClientInput): Promise<Result<{ id: 
   if (!input.name.trim()) return { ok: false, error: "Name is required" };
   if (!input.contactName.trim()) return { ok: false, error: "Contact is required" };
 
-  const exists = await db.select({ id: clients.id }).from(clients).where(eq(clients.name, input.name));
+  const exists = await db
+    .select({ id: clients.id })
+    .from(clients)
+    .where(eq(clients.name, input.name.trim()));
   if (exists.length > 0) return { ok: false, error: "Client with that name already exists" };
+  if (input.arr?.trim() && parseMoney(input.arr) <= 0) {
+    return { ok: false, error: 'Could not read that amount. Type it like "70000" or "RM 70K".' };
+  }
 
   const [row] = await db
     .insert(clients)
@@ -63,8 +70,8 @@ export async function createClient(input: NewClientInput): Promise<Result<{ id: 
     })
     .returning({ id: clients.id });
 
-  revalidateTag("clients", "default");
-  revalidateTag("dashboard-kpis", "default");
+  refreshTag("clients");
+  refreshTag("dashboard-kpis");
   revalidatePath("/clients");
   revalidatePath(routes.today());
   return { ok: true, data: { id: row.id } };
@@ -83,14 +90,19 @@ export async function updateClient(id: string, patch: ClientPatch): Promise<Resu
   if (patch.industry !== undefined) set.industry = patch.industry.trim() || null;
   if (patch.size !== undefined) set.size = patch.size;
   if (patch.employees !== undefined) set.employees = patch.employees;
-  if (patch.arr !== undefined) set.arrCents = parseMoney(patch.arr);
+  if (patch.arr !== undefined) {
+    if (patch.arr.trim() && parseMoney(patch.arr) <= 0) {
+      return { ok: false, error: 'Could not read that amount. Type it like "70000" or "RM 70K".' };
+    }
+    set.arrCents = parseMoney(patch.arr);
+  }
   if (patch.health !== undefined) set.health = patch.health;
   if (patch.products !== undefined) set.products = patch.products;
   set.lastActivityAt = Date.now();
 
   await db.update(clients).set(set).where(eq(clients.id, id));
-  revalidateTag("clients", "default");
-  revalidateTag("dashboard-kpis", "default");
+  refreshTag("clients");
+  refreshTag("dashboard-kpis");
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);
   return { ok: true };
@@ -141,16 +153,16 @@ export async function updateClientDiscovery(
   set.lastActivityAt = Date.now();
 
   await db.update(clients).set(set).where(eq(clients.id, id));
-  revalidateTag("clients", "default");
+  refreshTag("clients");
   revalidatePath(`/clients/${id}`);
   return { ok: true };
 }
 
 export async function deleteClient(id: string): Promise<Result> {
   await db.delete(clients).where(eq(clients.id, id));
-  revalidateTag("clients", "default");
-  revalidateTag("pipeline", "default");
-  revalidateTag("dashboard-kpis", "default");
+  refreshTag("clients");
+  refreshTag("pipeline");
+  refreshTag("dashboard-kpis");
   revalidatePath("/clients");
   revalidatePath(routes.deals());
   return { ok: true };

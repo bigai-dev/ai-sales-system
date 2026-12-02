@@ -1,10 +1,11 @@
 "use server";
+import { refreshTag } from "@/lib/cache";
 import { friendlyError } from "./errors";
 import { routes } from "@/lib/constants/routes";
 import { generateText } from "ai";
 import { eq } from "drizzle-orm";
 import crypto from "node:crypto";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { chat } from "./deepseek";
 import { scrubObject } from "./scrub";
 import { db } from "@/db/client";
@@ -83,7 +84,7 @@ export async function generateDealInsight(dealId: string): Promise<Result<{ text
     });
 
   await db.update(deals).set({ insight: text }).where(eq(deals.id, dealId));
-  revalidateTag("pipeline", "default");
+  refreshTag("pipeline");
   revalidatePath(routes.deals());
   return { ok: true, data: { text } };
 }

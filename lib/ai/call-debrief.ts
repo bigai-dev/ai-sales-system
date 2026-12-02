@@ -1,9 +1,11 @@
 "use server";
+import { businessDate } from "@/lib/format/time";
+import { refreshTag } from "@/lib/cache";
 import { KnownError, friendlyError } from "./errors";
 import { routes } from "@/lib/constants/routes";
 import { generateText, Output } from "ai";
 import { eq } from "drizzle-orm";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { chat } from "./deepseek";
 import { scrub, scrubObject } from "./scrub";
 import { deriveClientStage, stageForPrompt, stageLegend } from "@/lib/constants/labels";
@@ -136,7 +138,7 @@ async function loadDebriefContext(callId: string) {
       briefing: briefingForContext,
       openDealStage: openDeal ? stageForPrompt(openDeal.stage) : null,
       openDealHeadcount: openDeal?.headcount ?? null,
-      today: new Date().toISOString().slice(0, 10),
+      today: businessDate(),
     }),
     notes: scrub(call.notes),
   };
@@ -243,8 +245,8 @@ export async function generateCallDebrief(callId: string): Promise<Result<CallDe
   revalidatePath("/training/playbook");
   // Tag-based instead of revalidatePath("/") — invalidates the dashboard's
   // cached KPIs without nuking unrelated route caches.
-  revalidateTag("dashboard-kpis", "default");
-  revalidateTag("training-trends", "default");
+  refreshTag("dashboard-kpis");
+  refreshTag("training-trends");
   return { ok: true, data: debrief };
 }
 

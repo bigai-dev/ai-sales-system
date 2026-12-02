@@ -1,4 +1,5 @@
 "use client";
+import { parseLocalDateTime } from "@/lib/format/time";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "./Modal";
@@ -58,14 +59,14 @@ export default function AddDealDialog({ clients }: { clients: ClientOption[] }) 
   const [nextStepOther, setNextStepOther] = useState<string>("");
   const router = useRouter();
 
-  function onSubmit(fd: FormData) {
+  function onSubmit(fd: FormData, form: HTMLFormElement) {
     setError(null);
     startTransition(async () => {
       const tagsRaw = String(fd.get("tags") ?? "").trim();
       const tags = tagsRaw ? tagsRaw.split(",").map((t) => t.trim()).filter(Boolean) : [];
       const headcount = Number(fd.get("headcount")) || undefined;
       const deliveryDateStr = String(fd.get("deliveryDate") ?? "").trim();
-      const deliveryDate = deliveryDateStr ? new Date(deliveryDateStr).getTime() : undefined;
+      const deliveryDate = deliveryDateStr ? parseLocalDateTime(deliveryDateStr) : undefined;
       const r = await createDeal({
         clientId: String(fd.get("clientId") ?? ""),
         value: String(fd.get("value") ?? ""),
@@ -77,6 +78,7 @@ export default function AddDealDialog({ clients }: { clients: ClientOption[] }) 
         deliveryDate,
       });
       if (r.ok) {
+        form.reset();
         setOpen(false);
         setNextStepAction("discovery_call");
         setNextStepDate("");
@@ -94,7 +96,15 @@ export default function AddDealDialog({ clients }: { clients: ClientOption[] }) 
         + New workshop deal
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="New workshop deal">
-        <form action={onSubmit} className="space-y-3 text-sm">
+        <form
+          // Not a form "action": those clear every field as soon as they run,
+          // which wiped what was typed whenever an error came back.
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit(new FormData(e.currentTarget), e.currentTarget);
+          }}
+          className="space-y-3 text-sm"
+        >
           <label className="flex flex-col gap-1">
             <span className="text-xs text-muted">Client</span>
             <select

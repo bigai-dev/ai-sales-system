@@ -1,4 +1,5 @@
 "use server";
+import { businessDate } from "@/lib/format/time";
 import { KnownError, friendlyError } from "./errors";
 import { routes } from "@/lib/constants/routes";
 import { generateText, Output } from "ai";
@@ -143,7 +144,7 @@ async function loadCallContext(callId: string) {
           summary: c.debrief?.summary ?? c.summary,
           nextStep: c.debrief?.nextStep,
         })),
-      today: new Date().toISOString().slice(0, 10),
+      today: businessDate(),
     }),
   };
 }

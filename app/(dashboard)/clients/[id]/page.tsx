@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { clients, deals } from "@/db/schema";
-import { formatMoney, sstSen } from "@/db/lib/money";
+import { formatMoney, sstSen, formatMoneyExact } from "@/db/lib/money";
 import ProposalsList from "@/components/ProposalsList";
 import CallsList from "@/components/CallsList";
 import ClientTimeline from "@/components/ClientTimeline";
@@ -126,7 +126,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<Par
                     <div className="text-sm font-medium tabular-nums">{formatMoney(d.valueCents)}</div>
                     <div className="mt-0.5 text-xs text-muted">
                       {won
-                        ? `Total incl. 8% SST ${formatMoney(d.valueCents + sstSen(d.valueCents))}`
+                        ? `Total incl. 8% SST ${formatMoneyExact(d.valueCents + sstSen(d.valueCents))}`
                         : `${d.probability}% chance`}
                       {d.lastActivity ? ` · ${d.lastActivity}` : ""}
                     </div>
