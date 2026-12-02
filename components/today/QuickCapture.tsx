@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { reloadToday } from "./reload";
 import { captureScratch } from "@/app/(dashboard)/today/actions";
 import { Button, Input } from "@/components/ui";
 import { BUSY } from "@/lib/constants/copy";
@@ -10,20 +11,22 @@ import { BUSY } from "@/lib/constants/copy";
 export default function QuickCapture() {
   const [body, setBody] = useState("");
   const [dueAt, setDueAt] = useState("");
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  function submit() {
+  async function submit() {
     if (!body.trim()) return;
     const fd = new FormData();
     fd.set("body", body.trim());
     if (dueAt) fd.set("dueAt", dueAt);
-    startTransition(async () => {
+    setPending(true);
+    try {
       await captureScratch(fd);
-      setBody("");
-      setDueAt("");
-      inputRef.current?.focus();
-    });
+    } catch {
+      setPending(false);
+      return;
+    }
+    reloadToday();
   }
 
   return (

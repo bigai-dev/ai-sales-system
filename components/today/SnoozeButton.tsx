@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Clock } from "lucide-react";
+import { reloadToday } from "./reload";
 import { snoozeTask } from "@/app/(dashboard)/today/actions";
 
 const PRESETS: { value: string; label: string }[] = [
@@ -13,16 +14,21 @@ const PRESETS: { value: string; label: string }[] = [
 
 export default function SnoozeButton({ taskId }: { taskId: string }) {
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
-  function pick(preset: string) {
+  async function pick(preset: string) {
     const fd = new FormData();
     fd.set("taskId", taskId);
     fd.set("preset", preset);
-    startTransition(async () => {
+    setPending(true);
+    try {
       await snoozeTask(fd);
-      setOpen(false);
-    });
+    } catch {
+      setPending(false);
+      return;
+    }
+    setOpen(false);
+    reloadToday();
   }
 
   return (

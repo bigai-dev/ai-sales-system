@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Calendar, Check, Flame } from "lucide-react";
+import { Calendar, Flame } from "lucide-react";
 import { getTodayInbox, type TaskItem, type TaskKind, type TaskUrgency } from "@/lib/queries/today";
 import { relativeTime, calendarTime } from "@/lib/format/time";
 import { formatMoney } from "@/db/lib/money";
 import SnoozeButton from "@/components/today/SnoozeButton";
 import QuickCapture from "@/components/today/QuickCapture";
-import { completeScratch } from "@/app/(dashboard)/today/actions";
+import DoneButton from "@/components/today/DoneButton";
 import { PAGE } from "@/lib/constants/copy";
 import { routes } from "@/lib/constants/routes";
 import type { Tone } from "@/lib/constants/labels";
@@ -144,23 +144,11 @@ function TaskRow({ task }: { task: TaskItem }) {
           <span className="tabular-nums text-muted">{relativeTime(task.eventAt)}</span>
         </div>
         {task.kind === "scratch" ? (
-          <CompleteScratchButton id={task.id.replace(/^scratch-/, "")} />
+          <DoneButton id={task.id.replace(/^scratch-/, "")} />
         ) : (
           <SnoozeButton taskId={task.id} />
         )}
       </div>
     </li>
-  );
-}
-
-function CompleteScratchButton({ id }: { id: string }) {
-  return (
-    <form action={completeScratch}>
-      <input type="hidden" name="id" value={id} />
-      <button type="submit" className="btn-ghost btn-sm" aria-label="Mark done">
-        <Check size={13} aria-hidden />
-        Done
-      </button>
-    </form>
   );
 }

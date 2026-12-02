@@ -1,5 +1,6 @@
 "use server";
 import { businessDate } from "@/lib/format/time";
+import { formatMoneyExact } from "@/db/lib/money";
 import { KnownError, friendlyError } from "./errors";
 import { routes } from "@/lib/constants/routes";
 import { generateText, Output } from "ai";
@@ -60,9 +61,37 @@ Length limits — shorter answers arrive faster and are easier to read:
 - nextStageMove.what: one sentence, under 25 words.
 - watchouts: 0-3 items, never more than 3, each under 20 words.
 
+Money rules — figures must never be wrong:
+- Every price is BEFORE SST. SST (8%) is added on top; a price never
+  "covers" or "includes" SST.
+- If context.pricing is present, quote ONLY its figures, exactly as written,
+  and use its headcount. Never do your own multiplication or rounding.
+- If context.pricing is null, quote only the list price (RM 3,500 per person
+  before SST). Do not state a total or guess a number of seats.
+- A budget the client mentioned is their budget, not our price. Do not turn
+  it into a seat count.
+
 ${DISCOVERY_PRIMER}
 
 Respond ONLY with JSON conforming to the schema. No code fences. No commentary.`;
+
+/**
+ * Exact money figures for the open deal, worked out here so the AI only has
+ * to repeat them. Null when there is no open deal with a headcount.
+ */
+function buildPricing(deal: { valueCents: number; headcount: number | null } | undefined) {
+  if (!deal || !deal.headcount || deal.headcount <= 0) return null;
+  const LIST_PER_PAX_CENTS = 350_000; // RM 3,500
+  const subtotal = deal.valueCents > 0 ? deal.valueCents : deal.headcount * LIST_PER_PAX_CENTS;
+  const sst = Math.round(subtotal * 0.08);
+  return {
+    headcount: deal.headcount,
+    pricePerPersonBeforeSst: formatMoneyExact(Math.round(subtotal / deal.headcount)),
+    totalBeforeSst: formatMoneyExact(subtotal),
+    sst8Percent: formatMoneyExact(sst),
+    totalWithSst: formatMoneyExact(subtotal + sst),
+  };
+}
 
 async function loadCallContext(callId: string) {
   const [call] = await db.select().from(calls).where(eq(calls.id, callId));
@@ -137,6 +166,7 @@ async function loadCallContext(callId: string) {
             lastActivity: openDeal.lastActivity,
           }
         : null,
+      pricing: buildPricing(openDeal),
       priorCalls: priorCalls
         .filter((c) => c.analyzedAt !== null)
         .map((c) => ({
