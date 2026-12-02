@@ -289,6 +289,9 @@ function TagsField({
                   add();
                 }
               }}
+              // Leaving the box (e.g. to press Save) keeps what was typed,
+              // so a tool isn't lost just because Enter wasn't pressed.
+              onBlur={add}
               placeholder={value.length === 0 ? placeholder : "Add"}
               className="flex-1 min-w-[100px] bg-transparent border-0 text-sm text-foreground placeholder:text-muted focus:outline-none"
             />

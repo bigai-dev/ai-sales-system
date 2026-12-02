@@ -15,6 +15,8 @@ export type CallMetricsInput = {
   briefing: CallBriefing | null;
   debrief: CallDebrief | null;
   talkPct: number | null;
+  /** The client's stage just before this call was reviewed. */
+  entryStage?: SpancoCode | null;
 };
 
 export type CallMetricsRow = {
@@ -31,7 +33,7 @@ function pct(numerator: number, denominator: number): number | null {
 }
 
 export function computeCallMetrics(input: CallMetricsInput): CallMetricsRow {
-  const { briefing, debrief, talkPct } = input;
+  const { briefing, debrief, talkPct, entryStage } = input;
 
   // talk balance is independent of briefing/debrief; derived from raw call.
   const talk = typeof talkPct === "number" ? talkPct : null;
@@ -48,14 +50,15 @@ export function computeCallMetrics(input: CallMetricsInput): CallMetricsRow {
   }
 
   // Stage progression: did the debrief's suggestedStage land at or past the
-  // briefing's targeted next stage? Without a briefing, fall back to "did the
-  // suggestedStage exceed the entry stage" — but we don't snapshot entry,
-  // so use a conservative 0 in the no-briefing case.
+  // call plan's targeted next stage? For a call made without a plan, compare
+  // against the stage the client was at going into the call instead.
   let stageProgression = 0;
+  const afterOrder = SPANCO_ORDER[debrief.suggestedStage];
   if (briefing) {
     const beforeOrder = SPANCO_ORDER[briefing.nextStageMove.target] - 1;
-    const afterOrder = SPANCO_ORDER[debrief.suggestedStage];
     stageProgression = afterOrder > beforeOrder ? 1 : 0;
+  } else if (entryStage) {
+    stageProgression = afterOrder > SPANCO_ORDER[entryStage] ? 1 : 0;
   }
 
   if (!briefing || !debrief.briefingEval) {

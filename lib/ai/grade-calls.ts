@@ -27,8 +27,8 @@ recent CLOSING calls, return:
     so the UI can highlight a number). Use null for num/suffix when not
     relevant.
 
-Be specific to the transcripts provided. Do NOT make up facts. If transcripts
-are sparse or empty, return generic but realistic baseline coaching.`;
+Be specific to the transcripts provided. Do NOT make up facts. If there is
+little to go on, return fewer items rather than inventing any.`;
 
 
 export async function gradeRecentClosingCalls(limit = 20): Promise<{
@@ -42,6 +42,15 @@ export async function gradeRecentClosingCalls(limit = 20): Promise<{
     .where(and(eq(calls.status, "completed"), isNotNull(calls.debrief)))
     .orderBy(desc(calls.analyzedAt))
     .limit(limit);
+
+  // Coaching is built from reviewed calls. With none, say so instead of
+  // letting the AI invent scores.
+  if (targetCalls.length === 0) {
+    return {
+      ok: false,
+      error: "No reviewed calls yet. Review at least one call, then refresh the coaching.",
+    };
+  }
 
   const callsWithTurns = targetCalls.map((c) =>
     scrubObject({
@@ -62,10 +71,7 @@ export async function gradeRecentClosingCalls(limit = 20): Promise<{
       model: reasoner,
       output: Output.object({ schema: graderSchema }),
       system: SYSTEM,
-      prompt:
-        callsWithTurns.length === 0
-          ? `No recent calls in the system yet. Generate a sensible baseline coaching panel a sales manager would set as the team's initial targets.`
-          : `Recent closing calls (${callsWithTurns.length}):\n${JSON.stringify(callsWithTurns)}`,
+      prompt: `Recent closing calls (${callsWithTurns.length}):\n${JSON.stringify(callsWithTurns)}`,
       maxOutputTokens: 8000,
     });
     output = graderSchema.parse(res.output);

@@ -69,7 +69,9 @@ const KEYS: MetricKey[] = [
   "briefingAdherence",
   "discoveryCoverage",
   "objectionPreparedness",
-  "talkPct",
+  // "talkPct" (Talk balance) is left out on purpose: nothing measures who
+  // talked on a real call yet, so the card was always empty. Add it back
+  // here once calls record a talk share.
 ];
 
 // stageProgression and briefingAdherence are stored as 0/1 ints; expand to
@@ -154,7 +156,9 @@ async function fetchTrainingMetrics(): Promise<TrainingMetrics> {
   };
 }
 
-export const getTrainingMetrics = unstable_cache(fetchTrainingMetrics, ["training-metrics"], {
+// Key bumped to v2 when Talk balance was dropped, so no saved copy of the old
+// five-card list is served after the update.
+export const getTrainingMetrics = unstable_cache(fetchTrainingMetrics, ["training-metrics-v2"], {
   tags: ["training-trends"],
   revalidate: 300,
 });

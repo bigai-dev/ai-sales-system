@@ -125,6 +125,7 @@ async function loadDebriefContext(callId: string) {
 
   return {
     clientId: call.clientId,
+    entryStage: deriveClientStage(clientDeals),
     context: scrubObject({
       client: {
         name: client.name,
@@ -183,6 +184,7 @@ export async function generateCallDebrief(callId: string): Promise<Result<CallDe
     briefing: callRow?.briefing ?? null,
     debrief,
     talkPct: callRow?.talkPct ?? null,
+    entryStage: context.entryStage,
   });
 
   await db
