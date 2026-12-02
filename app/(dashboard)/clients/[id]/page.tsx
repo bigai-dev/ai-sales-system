@@ -11,6 +11,7 @@ import InvoiceButton from "@/components/InvoiceButton";
 import AddDealDialog from "@/components/AddDealDialog";
 import DealRowActions from "@/components/clients/DealRowActions";
 import ClientDiscoveryPanel, { type Discovery } from "@/components/ClientDiscoveryPanel";
+import EditWorkshopValue from "@/components/clients/EditWorkshopValue";
 import PlanCallButton from "@/components/PlanCallButton";
 import {
   READINESS_STATUS_LABEL,
@@ -69,7 +70,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<Par
       <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="panel kpi">
           <div className="l">Workshop value</div>
-          <div className="v mt-1">{formatMoney(client.arrCents)}</div>
+          <EditWorkshopValue
+            clientId={id}
+            cents={client.arrCents}
+            display={formatMoney(client.arrCents)}
+          />
         </div>
         <div className="panel kpi">
           <div className="l">Stage</div>

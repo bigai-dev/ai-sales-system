@@ -64,10 +64,14 @@ export const getDealsClosed = unstable_cache(
 export const getCallsInRange = unstable_cache(
   async (range: Range) => {
     const start = rangeStartMs(range);
+    // Only calls that actually happened (reviewed), dated by when they ended.
+    // Planned calls that haven't taken place are not counted.
     const rows = await db
       .select({ n: sql<number>`count(*)` })
       .from(calls)
-      .where(gte(calls.startedAt, start));
+      .where(
+        sql`${calls.status} in ('completed', 'ended') and coalesce(${calls.endedAt}, ${calls.startedAt}) >= ${start}`,
+      );
     return { count: Number(rows[0]?.n ?? 0) };
   },
   ["kpi-calls"],
@@ -106,7 +110,7 @@ export async function getDashboardKpis(range: Range): Promise<Kpi[]> {
     {
       label: "Calls",
       value: callCount.count.toLocaleString(),
-      caption: `${callCount.count} calls ${caption}`,
+      caption: `${callCount.count} completed ${caption}`,
     },
     avg.cents > 0
       ? {
