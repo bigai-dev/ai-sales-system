@@ -59,7 +59,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: "proposal-and-invoice",
     title: "Proposal → Won → SST invoice",
     body:
-      "One click writes a tailored workshop proposal PDF. When the deal is Won, download a Malaysian SST tax invoice: sequential numbering, 8% breakdown, bank details.",
+      "One click drafts a tailored workshop proposal; edit it like a document, then make the PDF. When the deal is Won, download a Malaysian SST tax invoice: sequential numbering, 8% breakdown, bank details.",
     placement: "top",
     route: (t) => (t.clientId ? routes.client(t.clientId) : routes.clients()),
     anchor: '[data-tour="deals-panel"]',

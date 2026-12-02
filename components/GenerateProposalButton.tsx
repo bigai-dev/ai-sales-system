@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "./Modal";
-import CopyMarkdownButton from "./CopyMarkdownButton";
 import type { ProposalDoc } from "@/lib/exporters/proposal";
 import type { Result } from "@/lib/types";
 import { Button, ErrorText } from "@/components/ui";
@@ -15,35 +14,7 @@ type GenerateResult = Result<{
   pricing: { totalCents: number; cohortSize: number };
 }>;
 
-type Phase =
-  | { kind: "idle" }
-  | { kind: "loading"; stage: "drafting" | "rendering" }
-  | {
-      kind: "ready";
-      markdown: string;
-      pdfUrl: string;
-      doc: ProposalDoc;
-    }
-  | { kind: "error"; message: string };
-
-async function fetchPdfBlob(doc: ProposalDoc, signal: AbortSignal): Promise<Blob> {
-  const res = await fetch("/api/proposal/pdf", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(doc),
-    signal,
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `PDF render failed (${res.status})`);
-  }
-  return res.blob();
-}
-
-function suggestedFilename(client: string): string {
-  const safe = client.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "");
-  return `proposal-${safe || "client"}.pdf`;
-}
+type Phase = { kind: "idle" } | { kind: "loading" } | { kind: "opening" } | { kind: "error"; message: string };
 
 export default function GenerateProposalButton({
   clientId,
@@ -60,19 +31,11 @@ export default function GenerateProposalButton({
   const abortRef = useRef<AbortController | null>(null);
   const router = useRouter();
 
-  useEffect(() => {
-    if (phase.kind !== "ready") return;
-    const url = phase.pdfUrl;
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [phase]);
-
   async function run() {
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
-    setPhase({ kind: "loading", stage: "drafting" });
+    setPhase({ kind: "loading" });
     setOpen(true);
 
     let generation: GenerateResult;
@@ -99,26 +62,10 @@ export default function GenerateProposalButton({
       return;
     }
 
-    // The proposal is now saved server-side. Refresh the route so the client
-    // page's "Proposals" list re-reads from the DB and shows it immediately —
-    // otherwise the saved proposal stays invisible until a manual reload.
-    router.refresh();
-
-    setPhase({ kind: "loading", stage: "rendering" });
-    try {
-      const blob = await fetchPdfBlob(generation.data.doc, ac.signal);
-      if (ac.signal.aborted) return;
-      const url = URL.createObjectURL(blob);
-      setPhase({
-        kind: "ready",
-        markdown: generation.data.markdown,
-        pdfUrl: url,
-        doc: generation.data.doc,
-      });
-    } catch (e) {
-      if (ac.signal.aborted) return;
-      setPhase({ kind: "error", message: (e as Error).message });
-    }
+    // The draft is saved. Open it in the editor so it can be read and
+    // changed first; the PDF is only made from there.
+    setPhase({ kind: "opening" });
+    router.push(`/clients/${clientId}/proposals/${generation.data.id}`);
   }
 
   function cancel() {
@@ -142,29 +89,29 @@ export default function GenerateProposalButton({
         {BTN.generateProposal}
       </Button>
       <Modal open={open} onClose={close} title="Workshop proposal" size="lg">
-        {phase.kind === "loading" && (
+        {(phase.kind === "loading" || phase.kind === "opening") && (
           <div className="flex flex-col items-center gap-4 py-12 text-center">
             <div className="text-sm">
-              {phase.stage === "drafting"
+              {phase.kind === "loading"
                 ? "Writing the proposal from the readiness check…"
-                : "Laying out the PDF…"}
+                : "Draft ready. Opening it for you to edit…"}
             </div>
             <div className="max-w-sm text-xs text-muted">
-              {phase.stage === "drafting"
+              {phase.kind === "loading"
                 ? "The AI matches each gap it found to a Day 1 or Day 2 module. About 20 seconds."
-                : "Almost done."}
+                : "You can change anything before making the PDF."}
             </div>
             <div className="bar-track w-32">
               <div
                 className="bar-fill"
-                style={{
-                  transform: `scaleX(${phase.stage === "drafting" ? 0.55 : 0.92})`,
-                }}
+                style={{ transform: `scaleX(${phase.kind === "loading" ? 0.55 : 0.95})` }}
               />
             </div>
-            <Button variant="ghost" onClick={cancel} className="mt-2">
-              {BTN.cancel}
-            </Button>
+            {phase.kind === "loading" && (
+              <Button variant="ghost" onClick={cancel} className="mt-2">
+                {BTN.cancel}
+              </Button>
+            )}
           </div>
         )}
 
@@ -179,41 +126,6 @@ export default function GenerateProposalButton({
                 {BTN.close}
               </Button>
               <Button onClick={run}>{BTN.tryAgain}</Button>
-            </div>
-          </div>
-        )}
-
-        {phase.kind === "ready" && (
-          <div className="space-y-4">
-            <iframe
-              src={phase.pdfUrl}
-              className="w-full h-[70vh] rounded-md border border-border bg-white"
-              title="Workshop proposal preview"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-1">
-                <Button variant="text" onClick={run}>
-                  Write again
-                </Button>
-                <CopyMarkdownButton
-                  markdown={phase.markdown}
-                  label={BTN.copy}
-                  copiedLabel="Copied"
-                  variant="text"
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={close}>
-                  {BTN.close}
-                </Button>
-                <a
-                  href={phase.pdfUrl}
-                  download={suggestedFilename(phase.doc.client)}
-                  className="btn"
-                >
-                  {BTN.downloadPdf}
-                </a>
-              </div>
             </div>
           </div>
         )}

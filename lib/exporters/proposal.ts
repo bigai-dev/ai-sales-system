@@ -1,7 +1,8 @@
 import { formatMoneyExact } from "@/db/lib/money";
+import { sstSen } from "@/db/lib/money";
 import {
   VENUE_LABEL,
-  type ProposalOutput,
+  type StoredProposal,
 } from "@/lib/schemas/proposal";
 
 export type ProposalPricing = {
@@ -15,7 +16,7 @@ export type ProposalPricing = {
 export type ProposalDoc = {
   client: string;
   generatedAt: number;
-  output: ProposalOutput;
+  output: StoredProposal;
   pricing: ProposalPricing;
 };
 
@@ -28,7 +29,7 @@ export function buildProposalMarkdown(doc: ProposalDoc): string {
   });
   const lines: string[] = [];
 
-  lines.push(`# 2-day vibe-coding workshop proposal — ${client}`);
+  lines.push(`# 2-day vibe-coding workshop proposal — ${output.docTitle?.trim() || client}`);
   lines.push(`_Prepared ${date}_`);
   lines.push(``);
 
@@ -81,7 +82,21 @@ export function buildProposalMarkdown(doc: ProposalDoc): string {
     lines.push(`- ${s}`);
   }
 
+  for (const sec of output.extraSections ?? []) {
+    if (!sec.heading.trim() && !sec.body.trim()) continue;
+    lines.push(``);
+    lines.push(`## ${sec.heading.trim() || "More"}`);
+    lines.push(sec.body);
+  }
+
   return lines.join("\n").trimEnd() + "\n";
+}
+
+/** Totals for any headcount and price per person (used once a proposal is edited). */
+export function pricingFor(cohortSize: number, perPaxCents: number): ProposalPricing {
+  const subtotal = cohortSize * perPaxCents;
+  const sst = sstSen(subtotal);
+  return { perPaxCents, cohortSize, subtotalCents: subtotal, sstCents: sst, totalCents: subtotal + sst };
 }
 
 export function computePricing(cohortSize: number): ProposalPricing {

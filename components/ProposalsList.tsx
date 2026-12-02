@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatMoneyExact } from "@/db/lib/money";
 import { VENUE_LABEL } from "@/lib/schemas/proposal";
 import { getProposalsByClient } from "@/lib/queries/proposals";
@@ -37,7 +38,7 @@ export default async function ProposalsList({
       {rows.length === 0 ? (
         <p className="text-sm text-muted">
           {hasReadiness
-            ? "No proposals yet. The AI writes one from the readiness check."
+            ? "No proposals yet. The AI writes a draft from the readiness check; you can edit it before making the PDF."
             : "No proposals yet. Run a readiness check first; the proposal is written from it."}
         </p>
       ) : (
@@ -60,6 +61,9 @@ export default async function ProposalsList({
                 <div className="mt-0.5 text-xs text-muted">incl. SST</div>
               </div>
               <div className="col-span-2 -mt-1 flex items-center justify-end gap-1">
+                <Link href={`/clients/${clientId}/proposals/${p.id}`} className="btn-text btn-sm">
+                  Edit
+                </Link>
                 <a
                   href={`/api/proposal/pdf?id=${encodeURIComponent(p.id)}`}
                   download={safeFilename(clientName)}

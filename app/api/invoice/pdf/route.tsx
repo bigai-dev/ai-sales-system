@@ -1,98 +1,41 @@
 import { renderToBuffer } from "@react-pdf/renderer";
 import { safeSlug } from "@/lib/format/filename";
-import { eq, desc } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
-import { clients, deals, proposals } from "@/db/schema";
-import { sstSen } from "@/db/lib/money";
+import { deals } from "@/db/schema";
 import { InvoicePdf, type InvoiceData } from "@/lib/pdf/invoice-pdf";
 import { nextInvoiceNumber } from "@/lib/invoice/numbering";
+import { loadInvoice } from "@/lib/invoice/load";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
-
-const PER_PAX_SEN = 350_000; // RM 3,500
-
-/**
- * How many people the invoice is for. The deal that was won is the source of
- * truth; a proposal written earlier (possibly for a different headcount) is
- * only a fallback when the deal itself carries no headcount.
- */
-async function resolveCohortSize(
-  clientId: string,
-  dealHeadcount: number | null,
-  dealValueCents: number,
-): Promise<number> {
-  if (dealHeadcount && dealHeadcount > 0) return dealHeadcount;
-  if (dealValueCents > 0) {
-    return Math.max(1, Math.round(dealValueCents / PER_PAX_SEN));
-  }
-  const [latest] = await db
-    .select({ cohortSize: proposals.cohortSize })
-    .from(proposals)
-    .where(eq(proposals.clientId, clientId))
-    .orderBy(desc(proposals.generatedAt))
-    .limit(1);
-  return latest?.cohortSize || 1;
-}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const dealId = url.searchParams.get("dealId");
   if (!dealId) return new Response("Missing dealId", { status: 400 });
 
-  const [deal] = await db.select().from(deals).where(eq(deals.id, dealId));
-  if (!deal) return new Response("Deal not found", { status: 404 });
-  if (deal.stage !== "O") {
-    return new Response(
-      "Invoice can only be issued for deals in stage O (Order)",
-      { status: 400 },
-    );
+  let invoice = await loadInvoice(dealId);
+  if (!invoice) {
+    return new Response("An invoice can only be made for a deal that is Won.", { status: 400 });
   }
 
-  const [client] = await db
-    .select()
-    .from(clients)
-    .where(eq(clients.id, deal.clientId));
-  if (!client) return new Response("Client not found", { status: 404 });
-
-  // Issue an invoice number on first generation; reuse it forever after.
-  let invoiceNumber = deal.invoiceNumber;
-  let issuedAt = deal.invoiceIssuedAt;
-  if (!invoiceNumber || !issuedAt) {
-    invoiceNumber = await nextInvoiceNumber();
-    issuedAt = Date.now();
+  // Issue an invoice number the first time the PDF is made; reuse it forever after.
+  if (!invoice.invoiceNumber || !invoice.issuedAt) {
+    const invoiceNumber = await nextInvoiceNumber();
     await db
       .update(deals)
-      .set({ invoiceNumber, invoiceIssuedAt: issuedAt })
-      .where(eq(deals.id, deal.id));
-    revalidatePath(`/clients/${deal.clientId}`);
+      .set({ invoiceNumber, invoiceIssuedAt: Date.now() })
+      .where(eq(deals.id, dealId));
+    revalidatePath(`/clients/${invoice.clientId}`);
+    // Read again so the note and dates pick up the new number and issue date.
+    invoice = (await loadInvoice(dealId)) ?? invoice;
   }
 
-  const cohortSize = await resolveCohortSize(deal.clientId, deal.headcount, deal.valueCents);
-  // Bill the deal's own value, so the invoice always matches the amount shown
-  // on the client page. Only fall back to headcount x list price when the deal
-  // has no value recorded.
-  const subtotalCents = deal.valueCents > 0 ? deal.valueCents : cohortSize * PER_PAX_SEN;
-  const unitPriceCents = Math.round(subtotalCents / cohortSize);
-  const sst = sstSen(subtotalCents);
-
   const data: InvoiceData = {
-    invoiceNumber,
-    issuedAt,
-    client: {
-      name: client.name,
-      contactName: client.contactName,
-      contactRole: client.contactRole,
-    },
-    lineItem: {
-      description: `2-day vibe-coding workshop · ${cohortSize} pax`,
-      quantity: cohortSize,
-      unitPriceCents,
-    },
-    subtotalCents,
-    sstCents: sst,
-    totalCents: subtotalCents + sst,
+    invoiceNumber: invoice.invoiceNumber ?? "",
+    content: invoice.content,
   };
 
   let buffer: Buffer;
@@ -108,7 +51,7 @@ export async function GET(req: Request) {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${safeSlug(invoiceNumber) || "invoice"}.pdf"`,
+      "Content-Disposition": `inline; filename="${safeSlug(data.invoiceNumber) || "invoice"}.pdf"`,
       "Cache-Control": "no-store",
     },
   });

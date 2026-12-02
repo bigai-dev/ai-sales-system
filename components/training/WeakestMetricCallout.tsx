@@ -56,14 +56,16 @@ export default function WeakestMetricCallout({
       </Panel>
     );
   }
-  if (!weakest || weakest.current === null) return null;
+  // This week's figure, or the 30-day average in a week with no reviewed calls.
+  const level = weakest ? (weakest.current ?? weakest.average30) : null;
+  if (!weakest || level === null) return null;
 
   const s = suggestionFor(weakest.key, weakestTopic);
   return (
     <Panel className="border-l-4" style={{ borderLeftColor: "var(--warning)" }}>
       <SectionLabel>Weakest right now</SectionLabel>
       <div className="mt-1 text-lg font-semibold">
-        {weakest.label} — {weakest.current}%
+        {weakest.label} — {level}%
       </div>
       <p className="mt-1 text-sm text-muted">{weakest.shortHelp}</p>
       <p className="mt-3 text-sm">

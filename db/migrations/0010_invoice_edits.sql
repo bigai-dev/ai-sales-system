@@ -1,0 +1,1 @@
+ALTER TABLE `deals` ADD `invoice_edits` text;

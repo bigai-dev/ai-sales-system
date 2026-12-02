@@ -1,14 +1,17 @@
 "use client";
 import { useState } from "react";
 import Modal from "./Modal";
-import { Button } from "@/components/ui";
+import Link from "next/link";
+import { Button, buttonClass } from "@/components/ui";
 import { BTN } from "@/lib/constants/copy";
 
 export default function InvoiceButton({
   dealId,
+  clientId,
   invoiceNumber,
 }: {
   dealId: string;
+  clientId: string;
   invoiceNumber: string | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -18,9 +21,14 @@ export default function InvoiceButton({
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        Tax invoice
-      </Button>
+      <Link href={`/clients/${clientId}/invoices/${dealId}`} className={buttonClass("ghost", "sm")}>
+        {invoiceNumber ? "Edit invoice" : "Prepare invoice"}
+      </Link>
+      {invoiceNumber && (
+        <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+          View PDF
+        </Button>
+      )}
       <Modal open={open} onClose={() => setOpen(false)} title={invoiceNumber ? `Tax invoice · ${invoiceNumber}` : "Tax invoice"} size="lg">
         <div className="space-y-4">
           <iframe
@@ -32,6 +40,9 @@ export default function InvoiceButton({
             <Button variant="ghost" onClick={() => setOpen(false)}>
               {BTN.close}
             </Button>
+            <Link href={`/clients/${clientId}/invoices/${dealId}`} className={buttonClass("ghost")}>
+              Edit invoice
+            </Link>
             <a href={pdfUrl} download={downloadName} className="btn">
               {BTN.downloadPdf}
             </a>

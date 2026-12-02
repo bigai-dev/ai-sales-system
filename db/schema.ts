@@ -1,7 +1,8 @@
 import { sqliteTable, text, integer, index, primaryKey } from "drizzle-orm/sqlite-core";
 import { relations } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
-import type { ProposalOutput } from "@/lib/schemas/proposal";
+import type { StoredProposal } from "@/lib/schemas/proposal";
+import type { InvoiceEdits } from "@/lib/invoice/edits";
 import type { CallBriefing } from "@/lib/schemas/call-briefing";
 import type { CallDebrief } from "@/lib/schemas/call-debrief";
 import type { CallDryRun } from "@/lib/schemas/dry-run";
@@ -102,6 +103,9 @@ export const deals = sqliteTable(
     closedAt: ts("closed_at"),
     invoiceNumber: text("invoice_number"),
     invoiceIssuedAt: ts("invoice_issued_at"),
+    // Hand edits made in the invoice editor (bill-to text, line items, dates,
+    // note). Null until someone edits the invoice.
+    invoiceEdits: text("invoice_edits", { mode: "json" }).$type<InvoiceEdits>(),
     createdAt: ts("created_at")
       .$defaultFn(() => Date.now())
       .notNull(),
@@ -310,7 +314,7 @@ export const proposals = sqliteTable(
     healthCheckId: text("health_check_id").references(() => healthChecks.id, {
       onDelete: "set null",
     }),
-    output: text("output", { mode: "json" }).$type<ProposalOutput>().notNull(),
+    output: text("output", { mode: "json" }).$type<StoredProposal>().notNull(),
     cohortSize: integer("cohort_size").notNull(),
     perPaxCents: integer("per_pax_cents").notNull(),
     subtotalCents: integer("subtotal_cents").notNull(),

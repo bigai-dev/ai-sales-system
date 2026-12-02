@@ -38,14 +38,14 @@ export default async function TrainingPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 text-2xl font-semibold tabular-nums">
             <Flame size={22} className="text-accent" aria-hidden />
-            Day {streak.current} streak
+            {streak.current > 0 ? `Day ${streak.current} streak` : "No streak yet"}
           </div>
           <p className="mt-1 text-sm text-muted">
             {streak.drilledToday
               ? "Today's role play done. Back tomorrow."
               : weakestTopic
-                ? `Weakest topic right now: ${TOPIC_LABEL[weakestTopic]}. One role play today keeps the streak.`
-                : "One role play today keeps the streak."}
+                ? `Weakest topic right now: ${TOPIC_LABEL[weakestTopic]}. One role play today ${streak.current > 0 ? "keeps the streak" : "starts a streak"}.`
+                : `One role play today ${streak.current > 0 ? "keeps the streak" : "starts a streak"}.`}
           </p>
         </div>
         <ButtonLink href={routes.rolePlay(weakestTopic ?? undefined)} variant="ghost">
@@ -60,7 +60,7 @@ export default async function TrainingPage() {
           <SectionLabel hint="From your reviewed calls in the last 30 days. The change compares the last 7 days with the 3 weeks before." className="mb-3">
             Trends
           </SectionLabel>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             {metrics.series.map((s) => (
               <MetricSparkline key={s.key} series={s} />
             ))}

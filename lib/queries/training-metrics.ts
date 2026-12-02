@@ -21,7 +21,8 @@ export type MetricSeries = {
   // 'higher' = bigger is better. 'band' = target range (talkPct).
   scale: "higher" | "band";
   band?: { min: number; max: number };
-  current: number | null; // 0-100; null when no recent data
+  current: number | null; // 0-100, last 7 days; null when no calls were reviewed this week
+  average30: number | null; // 0-100 across the whole 30-day window; null when no data at all
   delta30: number | null; // pct-point change vs days 8-30
   points: { ts: number; value: number }[]; // sparkline, ascending by ts
 };
@@ -125,6 +126,14 @@ async function fetchTrainingMetrics(): Promise<TrainingMetrics> {
 
     points.sort((a, b) => a.ts - b.ts);
 
+    // Draw the trend, not every single call: each dot is the average of that
+    // call and the two before it. A yes/no score would otherwise zig-zag
+    // between 0 and 100 and look broken.
+    const trend = points.map((p, i) => {
+      const window = points.slice(Math.max(0, i - 2), i + 1);
+      return { ts: p.ts, value: Math.round(window.reduce((a, b) => a + b.value, 0) / window.length) };
+    });
+
     const current = avg(recentValues);
     const prior = avg(priorValues);
     const delta30 = current !== null && prior !== null ? current - prior : null;
@@ -136,17 +145,18 @@ async function fetchTrainingMetrics(): Promise<TrainingMetrics> {
       scale: META[key].scale,
       band: META[key].band,
       current,
+      average30: avg(points.map((p) => p.value)),
       delta30,
-      points,
+      points: trend,
     };
   });
 
-  const candidates = series.filter(
-    (s): s is MetricSeries & { current: number } =>
-      s.scale === "higher" && typeof s.current === "number",
-  );
+  // Weakest score: this week's figure if there is one, otherwise the 30-day
+  // average, so a quiet week doesn't hide the advice.
+  const level = (s: MetricSeries) => s.current ?? s.average30;
+  const candidates = series.filter((s) => s.scale === "higher" && level(s) !== null);
   const weakest = candidates.length
-    ? candidates.reduce((min, s) => (s.current < min.current ? s : min))
+    ? candidates.reduce((min, s) => ((level(s) as number) < (level(min) as number) ? s : min))
     : null;
 
   return {
@@ -158,7 +168,7 @@ async function fetchTrainingMetrics(): Promise<TrainingMetrics> {
 
 // Key bumped to v2 when Talk balance was dropped, so no saved copy of the old
 // five-card list is served after the update.
-export const getTrainingMetrics = unstable_cache(fetchTrainingMetrics, ["training-metrics-v2"], {
+export const getTrainingMetrics = unstable_cache(fetchTrainingMetrics, ["training-metrics-v3"], {
   tags: ["training-trends"],
   revalidate: 300,
 });

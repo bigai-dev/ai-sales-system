@@ -102,6 +102,50 @@ export const proposalSchema = z.object({
 
 export type ProposalOutput = z.infer<typeof proposalSchema>;
 
+// ---------- Edited proposals ----------
+// After the AI writes a proposal, the person can edit it like a document
+// before making the PDF. Edits are looser than what we ask of the AI: a
+// section may be emptied (it is then left out of the PDF), lists can be
+// longer, and free "extra sections" can be added at the end.
+
+const editedText = (max: number) => z.string().trim().max(max);
+const editedModule = z.object({ title: editedText(300), rationale: editedText(2000) });
+
+export const extraSectionSchema = z.object({
+  heading: editedText(200),
+  body: editedText(6000),
+});
+export type ProposalExtraSection = z.infer<typeof extraSectionSchema>;
+
+export const editedProposalSchema = z.object({
+  /** Big heading on the cover. Defaults to the client's name when empty. */
+  docTitle: editedText(200).optional(),
+  cohortRecommendation: z.object({
+    size: z.number().int().min(1).max(1000),
+    rationale: editedText(4000),
+  }),
+  contentSplit: z.object({
+    day1Theme: editedText(300),
+    day1Modules: z.array(editedModule).max(15),
+    day2Theme: editedText(300),
+    day2Modules: z.array(editedModule).max(15),
+  }),
+  proposedDates: z.array(editedText(300)).max(10),
+  logistics: z.object({
+    venueRecommendation: z.enum(["on_site", "remote", "hybrid"]),
+    venueRationale: editedText(4000),
+  }),
+  followUps: z.array(editedText(1000)).max(12),
+  nextSteps: z.array(editedText(1000)).max(12),
+  extraSections: z.array(extraSectionSchema).max(12).optional(),
+});
+
+/** What is stored for a proposal: the AI's output, possibly edited since. */
+export type StoredProposal = ProposalOutput & {
+  docTitle?: string;
+  extraSections?: ProposalExtraSection[];
+};
+
 export const VENUE_LABEL: Record<ProposalOutput["logistics"]["venueRecommendation"], string> = {
   on_site: "On-site at client office",
   remote: "Remote (Zoom / Meet)",

@@ -64,8 +64,15 @@ export default function MetricSparkline({ series }: { series: MetricSeries }) {
       <SectionLabel>{series.label}</SectionLabel>
       <div className="mt-1 flex flex-wrap items-baseline gap-2">
         <div className="text-2xl font-semibold tabular-nums">
-          {series.current === null ? "—" : `${series.current}%`}
+          {series.current !== null
+            ? `${series.current}%`
+            : series.average30 !== null
+              ? `${series.average30}%`
+              : "—"}
         </div>
+        {series.current === null && series.average30 !== null && (
+          <div className="text-xs text-muted">30-day average · no calls reviewed this week</div>
+        )}
         {series.delta30 !== null && (
           <div className={`text-xs ${deltaClass(series)}`}>
             {series.delta30 > 0 ? "+" : ""}

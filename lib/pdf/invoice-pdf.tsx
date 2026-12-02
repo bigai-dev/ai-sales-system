@@ -1,7 +1,11 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { formatMoneyExact } from "@/db/lib/money";
 import { COMPANY } from "@/lib/invoice/company";
-import { DAY_MS } from "@/lib/format/time";
+import {
+  formatDateInput,
+  lineAmountCents,
+  type InvoiceContent,
+} from "@/lib/invoice/edits";
 
 const C = {
   bg: "#FFFFFF",
@@ -172,36 +176,18 @@ const styles = StyleSheet.create({
 
 export type InvoiceData = {
   invoiceNumber: string;
-  issuedAt: number;
-  client: {
-    name: string;
-    contactName: string;
-    contactRole: string | null;
-  };
-  lineItem: {
-    description: string;
-    quantity: number;
-    unitPriceCents: number; // RM 3,500/pax = 350_000
-  };
-  subtotalCents: number;
-  sstCents: number;
-  totalCents: number;
+  content: InvoiceContent;
 };
 
-function formatDate(ms: number): string {
-  return new Date(ms).toLocaleDateString("en-MY", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 export function InvoicePdf({ data }: { data: InvoiceData }) {
-  const dueAt = data.issuedAt + COMPANY.paymentTermsDays * DAY_MS;
+  const c = data.content;
+  const issued = formatDateInput(c.issueDate);
+  const due = formatDateInput(c.dueDate);
+  const billToLines = c.billToDetails.split("\n").map((l) => l.trim()).filter(Boolean);
 
   return (
     <Document
-      title={`Tax invoice ${data.invoiceNumber} — ${data.client.name}`}
+      title={`Tax invoice ${data.invoiceNumber} — ${c.billToName}`}
       author={COMPANY.legalName}
       creator="SALES.AI"
     >
@@ -225,29 +211,27 @@ export function InvoicePdf({ data }: { data: InvoiceData }) {
           <View style={styles.invoiceBlock}>
             <Text style={styles.invoiceTitle}>TAX INVOICE</Text>
             <Text style={styles.invoiceNumber}>{data.invoiceNumber}</Text>
-            <Text style={styles.invoiceMeta}>Issued {formatDate(data.issuedAt)}</Text>
-            <Text style={styles.invoiceMeta}>Due {formatDate(dueAt)}</Text>
+            <Text style={styles.invoiceMeta}>Issued {issued}</Text>
+            <Text style={styles.invoiceMeta}>Due {due}</Text>
           </View>
         </View>
 
         <View style={styles.twoCol}>
           <View>
             <Text style={styles.colHeader}>BILL TO</Text>
-            <Text style={styles.colBodyBold}>{data.client.name}</Text>
-            <Text style={styles.colBody}>
-              {data.client.contactName}
-              {data.client.contactRole ? ` · ${data.client.contactRole}` : ""}
-            </Text>
+            <Text style={styles.colBodyBold}>{c.billToName}</Text>
+            {billToLines.map((line, i) => (
+              <Text key={`bt-${i}`} style={styles.colBody}>
+                {line}
+              </Text>
+            ))}
           </View>
           <View>
             <Text style={styles.colHeader}>PAYMENT TERMS</Text>
-            <Text style={styles.colBody}>
-              Net {COMPANY.paymentTermsDays} days from issue date
-            </Text>
-            <Text style={styles.colBody}>Due {formatDate(dueAt)}</Text>
+            <Text style={styles.colBody}>Issued {issued}</Text>
+            <Text style={styles.colBody}>Payment due {due}</Text>
           </View>
         </View>
-
         <View style={styles.table}>
           <View style={styles.tableHeader}>
             <Text style={[styles.tableHeaderCell, styles.cellDescription]}>
@@ -257,36 +241,33 @@ export function InvoicePdf({ data }: { data: InvoiceData }) {
             <Text style={[styles.tableHeaderCell, styles.cellUnit]}>Unit price</Text>
             <Text style={[styles.tableHeaderCell, styles.cellAmount]}>Amount</Text>
           </View>
-          <View style={styles.tableRow}>
-            <Text style={styles.cellDescription}>{data.lineItem.description}</Text>
-            <Text style={styles.cellQty}>{data.lineItem.quantity}</Text>
-            <Text style={styles.cellUnit}>
-              {formatMoneyExact(data.lineItem.unitPriceCents)}
-            </Text>
-            <Text style={styles.cellAmount}>
-              {formatMoneyExact(data.subtotalCents)}
-            </Text>
-          </View>
+          {c.lines.map((line, i) => (
+            <View key={`line-${i}`} style={styles.tableRow}>
+              <Text style={styles.cellDescription}>{line.description}</Text>
+              <Text style={styles.cellQty}>{line.quantity}</Text>
+              <Text style={styles.cellUnit}>{formatMoneyExact(line.unitPriceCents)}</Text>
+              <Text style={styles.cellAmount}>{formatMoneyExact(lineAmountCents(line))}</Text>
+            </View>
+          ))}
         </View>
-
         <View style={styles.totalsBlock}>
           <View style={styles.totals}>
             <View style={styles.totalsRow}>
               <Text style={styles.totalsLabel}>Subtotal (excl. SST)</Text>
               <Text style={styles.totalsValue}>
-                {formatMoneyExact(data.subtotalCents)}
+                {formatMoneyExact(c.subtotalCents)}
               </Text>
             </View>
             <View style={styles.totalsRow}>
               <Text style={styles.totalsLabel}>SST 8%</Text>
               <Text style={styles.totalsValue}>
-                {formatMoneyExact(data.sstCents)}
+                {formatMoneyExact(c.sstCents)}
               </Text>
             </View>
             <View style={styles.totalsTotalRow}>
               <Text style={styles.totalsTotalLabel}>Total payable</Text>
               <Text style={styles.totalsTotalValue}>
-                {formatMoneyExact(data.totalCents)}
+                {formatMoneyExact(c.totalCents)}
               </Text>
             </View>
           </View>
@@ -318,11 +299,7 @@ export function InvoicePdf({ data }: { data: InvoiceData }) {
           </View>
         </View>
 
-        <Text style={styles.footerNote}>
-          Thank you for your business. Please reference {data.invoiceNumber} on
-          your transfer.
-        </Text>
-
+        {c.note.trim() ? <Text style={styles.footerNote}>{c.note}</Text> : null}
         <View style={styles.footer} fixed>
           <Text>{COMPANY.legalName}</Text>
           <Text

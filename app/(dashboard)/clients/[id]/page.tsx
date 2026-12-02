@@ -137,7 +137,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<Par
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {won && <InvoiceButton dealId={d.id} invoiceNumber={d.invoiceNumber} />}
+                    {won && <InvoiceButton dealId={d.id} clientId={id} invoiceNumber={d.invoiceNumber} />}
                     <DealRowActions dealId={d.id} stage={d.stage as StageCode} />
                   </div>
                 </li>

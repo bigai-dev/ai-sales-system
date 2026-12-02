@@ -25,6 +25,10 @@ export function sstSen(cents: number): number {
 }
 
 export function formatMoneyExact(cents: number): string {
-  const v = cents / 100;
-  return `RM ${v.toLocaleString("en-MY", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+  const v = Math.abs(cents) / 100;
+  // Whole ringgit amounts stay short ("RM 3,500"); anything with sen shows
+  // them ("RM 3,499.50") so a printed figure is never silently rounded.
+  const digits = Math.round(Math.abs(cents)) % 100 === 0 ? 0 : 2;
+  const text = v.toLocaleString("en-MY", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${cents < 0 ? "-" : ""}RM ${text}`;
 }

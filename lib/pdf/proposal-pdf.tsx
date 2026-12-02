@@ -119,7 +119,7 @@ export function ProposalPdf({ doc }: { doc: ProposalDoc }) {
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <Text style={styles.brand}>2-DAY VIBE-CODING WORKSHOP PROPOSAL</Text>
-          <Text style={styles.title}>{client}</Text>
+          <Text style={styles.title}>{output.docTitle?.trim() || client}</Text>
           <Text style={styles.subtitle}>Prepared {dateStr}</Text>
         </View>
 
@@ -129,34 +129,45 @@ export function ProposalPdf({ doc }: { doc: ProposalDoc }) {
           <Text style={styles.body}>{output.cohortRecommendation.rationale}</Text>
         </View>
 
+        {(output.contentSplit.day1Theme.trim() || output.contentSplit.day1Modules.length > 0) && (
         <View style={styles.section}>
-          <Text style={styles.h2}>Day 1 — {output.contentSplit.day1Theme}</Text>
+          <Text style={styles.h2}>
+            Day 1
+            {output.contentSplit.day1Theme.trim() ? ` — ${output.contentSplit.day1Theme}` : ""}
+          </Text>
           {output.contentSplit.day1Modules.map((m, i) => (
             <View key={`d1-${i}`} style={styles.row}>
               <Text style={styles.bullet}>·</Text>
               <Text style={styles.rowText}>
                 <Text style={styles.bold}>{m.title}</Text>
-                {" — "}
+                {m.title && m.rationale ? " — " : ""}
                 {m.rationale}
               </Text>
             </View>
           ))}
         </View>
+        )}
 
+        {(output.contentSplit.day2Theme.trim() || output.contentSplit.day2Modules.length > 0) && (
         <View style={styles.section}>
-          <Text style={styles.h2}>Day 2 — {output.contentSplit.day2Theme}</Text>
+          <Text style={styles.h2}>
+            Day 2
+            {output.contentSplit.day2Theme.trim() ? ` — ${output.contentSplit.day2Theme}` : ""}
+          </Text>
           {output.contentSplit.day2Modules.map((m, i) => (
             <View key={`d2-${i}`} style={styles.row}>
               <Text style={styles.bullet}>·</Text>
               <Text style={styles.rowText}>
                 <Text style={styles.bold}>{m.title}</Text>
-                {" — "}
+                {m.title && m.rationale ? " — " : ""}
                 {m.rationale}
               </Text>
             </View>
           ))}
         </View>
+        )}
 
+        {output.proposedDates.length > 0 && (
         <View style={styles.section}>
           <Text style={styles.h2}>Proposed dates</Text>
           {output.proposedDates.map((d, i) => (
@@ -166,6 +177,7 @@ export function ProposalPdf({ doc }: { doc: ProposalDoc }) {
             </View>
           ))}
         </View>
+        )}
 
         <View style={styles.section}>
           <Text style={styles.h2}>Venue</Text>
@@ -193,6 +205,7 @@ export function ProposalPdf({ doc }: { doc: ProposalDoc }) {
           </View>
         </View>
 
+        {output.followUps.length > 0 && (
         <View style={styles.section}>
           <Text style={styles.h2}>Suggested follow-ups</Text>
           {output.followUps.map((f, i) => (
@@ -202,7 +215,9 @@ export function ProposalPdf({ doc }: { doc: ProposalDoc }) {
             </View>
           ))}
         </View>
+        )}
 
+        {output.nextSteps.length > 0 && (
         <View style={styles.section}>
           <Text style={styles.h2}>Next steps</Text>
           {output.nextSteps.map((s, i) => (
@@ -212,6 +227,16 @@ export function ProposalPdf({ doc }: { doc: ProposalDoc }) {
             </View>
           ))}
         </View>
+        )}
+
+        {(output.extraSections ?? [])
+          .filter((sec) => sec.heading.trim() || sec.body.trim())
+          .map((sec, i) => (
+            <View key={`extra-${i}`} style={styles.section}>
+              {sec.heading.trim() ? <Text style={styles.h2}>{sec.heading}</Text> : null}
+              {sec.body.trim() ? <Text style={styles.body}>{sec.body}</Text> : null}
+            </View>
+          ))}
 
         <View style={styles.footer} fixed>
           <Text>SALES.AI · 2-day vibe-coding workshop</Text>

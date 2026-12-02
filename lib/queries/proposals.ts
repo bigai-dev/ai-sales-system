@@ -1,11 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { clients, proposals } from "@/db/schema";
-import {
-  computePricing,
-  type ProposalDoc,
-  type ProposalPricing,
-} from "@/lib/exporters/proposal";
+import { pricingFor, type ProposalDoc } from "@/lib/exporters/proposal";
 
 export type ProposalListItem = {
   id: string;
@@ -39,17 +35,9 @@ export async function getProposalDoc(id: string): Promise<ProposalDoc | null> {
     .where(eq(clients.id, row.clientId));
   if (!client) return null;
 
-  const pricing: ProposalPricing = {
-    perPaxCents: row.perPaxCents,
-    cohortSize: row.cohortSize,
-    subtotalCents: row.subtotalCents,
-    sstCents: row.sstCents,
-    totalCents: row.totalCents,
-  };
-  // Defensive: recompute pricing if stored values look stale and reseed if needed.
-  if (pricing.totalCents !== computePricing(row.cohortSize).totalCents) {
-    Object.assign(pricing, computePricing(row.cohortSize));
-  }
+  // Totals always follow the stored headcount and price per person, so an
+  // edited price can never disagree with the figures printed under it.
+  const pricing = pricingFor(row.cohortSize, row.perPaxCents);
 
   return {
     client: client.name,
@@ -57,4 +45,18 @@ export async function getProposalDoc(id: string): Promise<ProposalDoc | null> {
     output: row.output,
     pricing,
   };
+}
+
+/** One proposal with what the editor needs: its client and the document. */
+export async function getProposalForEdit(
+  id: string,
+): Promise<{ id: string; clientId: string; doc: ProposalDoc } | null> {
+  const [row] = await db
+    .select({ id: proposals.id, clientId: proposals.clientId })
+    .from(proposals)
+    .where(eq(proposals.id, id));
+  if (!row) return null;
+  const doc = await getProposalDoc(id);
+  if (!doc) return null;
+  return { id: row.id, clientId: row.clientId, doc };
 }
